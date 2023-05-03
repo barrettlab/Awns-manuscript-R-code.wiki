@@ -100,7 +100,7 @@ zip admix.zip *.qopt
 
 ```
 
-### Then choose "Distruct for mank Ks", Admixture, and uplad the .zip and pop files
+### Then choose "Distruct for many Ks", Admixture, and upload the .zip and pop files
 
 
 ## evalAdmix
