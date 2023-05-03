@@ -180,6 +180,8 @@ q8 <- ggplot(ngs8long, aes(fill=Ancestry, y=Proportion, x=reorder(ind, -Proporti
 # plot as a single figure  
 ggarrange(q2,q3,q4,q5,q6,q7,q8, nrow=7)
 
+##### need to figure out how to sort by q-value within each facet!!!!
+
 ```
 
 
