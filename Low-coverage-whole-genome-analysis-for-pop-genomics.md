@@ -50,7 +50,7 @@ for f1 in *_trimmed_R1.fastq
 	do
         f2=${f1%%_trimmed_R1.fastq}"_trimmed_R2.fastq"
         seqtk sample -s 123 $f1 10000000 > "../subsampled/sub-$f1"
-		seqtk sample -s 123 $f2 10000000 > "../subsampled/sub-$f2"
+	seqtk sample -s 123 $f2 10000000 > "../subsampled/sub-$f2"
 	done
 
 ```
