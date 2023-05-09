@@ -14,7 +14,7 @@ multiqc fastqc_out
 ```
 
 
-## PolyG trimming via sliding window from 5'-3' ends, reccomended by Lou et al. 2022
+## PolyG trimming via sliding window from 5'-3' ends, recommended by Lou et al. 2022
 
 ```bash
 
@@ -33,32 +33,67 @@ for f1 in *_trimmed_R1.fastq
 -l minimum read L = 25
 --cut_right = sliding window for trimming
 
-
-```
-
-## Subsample 10M read pairs, to reduce variation in coverage depth among samples
+## Need to remove spaces in fasta headers
 
 ```bash
 
-## Get an estimate of the number of reads for some sampels
-
-echo $(cat fastp-2022-USA-MD-Cecil-1-2-S66_trimmed_R1.fastq | wc -l)/4|bc
-
-mkdir ../subsampled
+mkdir ../renamed
 
 for f1 in *_trimmed_R1.fastq
 	do
         f2=${f1%%_trimmed_R1.fastq}"_trimmed_R2.fastq"
-        seqtk sample -s 123 $f1 10000000 > "../subsampled/sub-$f1"
-	seqtk sample -s 123 $f2 10000000 > "../subsampled/sub-$f2"
+        reformat.sh -in1=$f1 -in2=$f2 -out1=../renamed/renamed-$f1 -out2=../renamed/renamed-$f2 underscore
 	done
 
 ```
 
 
+## Subsample 15M read pairs, to reduce variation in coverage depth among samples
+
+```bash
+
+## If needed, get an estimate of the number of reads for some samples, e.g.
+
+echo $(cat fastp-2022-USA-MD-Cecil-1-2-S66_trimmed_R1.fastq | wc -l)/4|bc
+
+mkdir ../subsampled
+
+for f1 in *.fastq
+	do
+        seqtk sample -s123 $f1 15000000 > "../subsampled/sub-$f1"
+	done
+
+## remove dirs with intermeduiate files
+
+rm -r fastp_polyg
+rn -r renamed
+
+
+```
+
+## Run ISSRseq_ReferenceBased pipeline
+
+```bash
+
+ls subsampled/*_R1.fastq > samples.txt
+
+sed 's/_R1.fastq//g' > samples2.txt
+
+nohup ISSRseq_ReferenceBased.sh -O 2023_May_09_JS_nuclear -I subsampled -S samples2.txt -R /data/cbarrett/angsd_analyses/js_reads_assoc_test/JS_allchr23.fasta -T 32 -M 25 -H 0 -P /data/cbarrett/angsd_analyses/js_reads_assoc_test/primers.txt -X 50 &
+
+## Now, use the output dir to run ISSRseq_CreateBAMs pipeline
+
+nohup ISSRseq_CreateBAMs -O 2023_May_09_JS_nuclear_XXXXXXX -T 32 &
+
+## This might take a few WEEKS!!!
+
+```
+
 ## Run ANGSD to filter and compute genotype likelihoods
 
 ```bash
+
+
 
 nohup angsd -out angsd_out/new_genolike -nThreads 32 -setMinChunkSize 30000 -bam new_bamfilielist.txt -GL 2 -only_proper_pairs 1 -remove_bads 1 -minQ 20 -minMapQ 20 -minInd 132 -doGlf 2 -doMaf 2 -doMajorMinor 1 -SNP_pval 1e-6 -doIBS 1 -doCounts 1 -doCov 1 -makeMatrix 1 &
 
