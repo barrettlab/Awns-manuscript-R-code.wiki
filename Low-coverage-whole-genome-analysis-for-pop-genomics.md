@@ -41,11 +41,17 @@ for f1 in *_trimmed_R1.fastq
 
 mkdir ../renamed
 
+cd ../fastp_polyg
+
 for f1 in *_trimmed_R1.fastq
 	do
         f2=${f1%%_trimmed_R1.fastq}"_trimmed_R2.fastq"
         reformat.sh -in1=$f1 -in2=$f2 -out1=../renamed/renamed-$f1 -out2=../renamed/renamed-$f2 underscore
 	done
+
+## delete unneeded files
+
+rm ../fastp_polyg/*.fastq
 
 ```
 
@@ -60,12 +66,14 @@ echo $(cat fastp-2022-USA-MD-Cecil-1-2-S66_trimmed_R1.fastq | wc -l)/4|bc
 
 mkdir ../subsampled
 
+cd ../renamed
+
 for f1 in *.fastq
 	do
         seqtk sample -s123 $f1 15000000 > "../subsampled/sub-$f1"
 	done
 
-## remove dirs with intermeduiate files
+## remove dirs with intermediate files
 
 rm -r fastp_polyg
 rn -r renamed
