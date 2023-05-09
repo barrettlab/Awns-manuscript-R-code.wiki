@@ -33,6 +33,8 @@ for f1 in *_trimmed_R1.fastq
 -l minimum read L = 25
 --cut_right = sliding window for trimming
 
+```
+
 ## Need to remove spaces in fasta headers
 
 ```bash
