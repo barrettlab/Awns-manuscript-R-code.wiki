@@ -73,11 +73,16 @@ for f1 in *.fastq
         seqtk sample -s123 $f1 15000000 > "../subsampled/sub-$f1"
 	done
 
-## remove dirs with intermediate files
+## -s123 sets an identical seed, so you get the corresponding read pairs from each file.
+
+## remove dirs with intermediate files. Each one of these dirs takes up about 2-3 Tb of space!
 
 rm -r fastp_polyg
 rn -r renamed
 
+## Count reads for all fastq files (using R1 of the pair)
+
+echo $(cat *R1.fastq|wc -l)/4|bc
 
 ```
 
@@ -89,11 +94,11 @@ ls subsampled/*_R1.fastq > samples.txt
 
 sed 's/_R1.fastq//g' > samples2.txt
 
-nohup ISSRseq_ReferenceBased.sh -O 2023_May_09_JS_nuclear -I subsampled -S samples2.txt -R /data/cbarrett/angsd_analyses/js_reads_assoc_test/JS_allchr23.fasta -T 32 -M 25 -H 0 -P /data/cbarrett/angsd_analyses/js_reads_assoc_test/primers.txt -X 50 &
+nohup ISSRseq_ReferenceBased.sh -O 2023_May_10_JS_nuclear -I subsampled -S samples.txt -R /data/cbarrett/angsd_analyses/js_reads_assoc_test/JS_allchr23.fasta -T 32 -M 25 -H 0 -P /data/cbarrett/angsd_analyses/js_reads_assoc_test/primers.txt -X 50 &
 
-## Now, use the output dir to run ISSRseq_CreateBAMs pipeline
+## Now, use the output dir to run ISSRseq_CreateBAMs pipeline. Will need to change the 'XXXXXXX' part in -O to _2023_05_10_12_43 after the previous command is issued.
 
-nohup ISSRseq_CreateBAMs -O 2023_May_09_JS_nuclear_XXXXXXX -T 32 &
+nohup ISSRseq_CreateBAMs -O 2023_May_10_JS_nuclear_2023_05_10_12_43 -T 32 &
 
 ## This might take a few WEEKS!!!
 
@@ -103,9 +108,26 @@ nohup ISSRseq_CreateBAMs -O 2023_May_09_JS_nuclear_XXXXXXX -T 32 &
 
 ```bash
 
-
-
 nohup angsd -out angsd_out/new_genolike -nThreads 32 -setMinChunkSize 30000 -bam new_bamfilielist.txt -GL 2 -only_proper_pairs 1 -remove_bads 1 -minQ 20 -minMapQ 20 -minInd 132 -doGlf 2 -doMaf 2 -doMajorMinor 1 -SNP_pval 1e-6 -doIBS 1 -doCounts 1 -doCov 1 -makeMatrix 1 &
+
+## Check coverage
+
+samtools depth  *bamfile*  |  awk '{sum+=$3} END { print "Average = ",sum/NR}'
+
+samtools depth  sub-renamed-fastp-1925-CHN-Anhui-B-S37_trimmed_sorted_RG_DM.bam  |  awk '{sum+=$3} END { print "Average = ",sum/NR}'
+
+## Or use bamtocov
+
+## install with conda
+
+install -c conda-forge -c bioconda bamtocov
+
+## run for three samples
+average-coverage.py bams/{sub-renamed-fastp-1885-India-S42_trimmed_sorted_RG_DM.bam,sub-renamed-fastp-1910-SKorea-Jeju-S45_trimmed_sorted_RG_DM.bam,sub-renamed-fastp-1916-CHN-Guangdong-S1_trimmed_sorted_RG_DM.bam} -o bamcov_stats.txt -t 
+
+## run for all samples
+
+average-coverage.py bams/*.bam -o bamcov_stats.txt -t
 
 ```
 
@@ -216,7 +238,7 @@ zip admix.zip *.qopt
 /usr/local/src/evalAdmix/evalAdmix -beagle new_subsampled.beagle.gz -fname ../new_ngsadmix/output_k_rep8.txt.fopt.gz -qname ../new_ngsadmix/output_k_rep8.txt.qopt -o evaladmixOut.corres -P 30 -minMaf 0.05 -useSites 0.2 &
 
 
-## MDS
+## MDS, rather crude exploratory analysis
 
 ```{r}
 
@@ -225,7 +247,15 @@ m <- as.matrix(read.table(name))
 mds <- cmdscale(as.dist(m))
 plot(mds,lwd=2,ylab="Dist",xlab="Dist",main="multidimensional scaling")
 
+```
 
+## Run PCA on covariance matrix from ANGSD, and NGSAdmix output -- plot in R1
+
+```{r}
+
+### Save all sample names, populations/regions sampled, year, Q-values for K=1-8, and PCA eigenvectors in a .csv file
+
+## load libraries 
 library(ggplot2)
 library(tidyverse)
 library(tidyr)
@@ -233,6 +263,11 @@ library(dplyr)
 library(ggsci)
 library(ggpubr)
 
+## Read in data
+
+js8 <- read.csv("PCA_admix.csv",header=T)
+
+## convert to "long" format
 ngs2long <- js8 %>% gather(Ancestry, Proportion, q2x1:q2x2)
 ngs3long <- js8 %>% gather(Ancestry, Proportion, q3x1:q3x3)
 ngs4long <- js8 %>% gather(Ancestry, Proportion, q4x1:q4x4)
@@ -241,6 +276,7 @@ ngs6long <- js8 %>% gather(Ancestry, Proportion, q6x1:q6x6)
 ngs7long <- js8 %>% gather(Ancestry, Proportion, q7x1:q7x7)
 ngs8long <- js8 %>% gather(Ancestry, Proportion, q8x1:q8x8)
 
+## Plotting ancestry by K
 
 q2 <- ggplot(ngs2long, aes(fill=Ancestry, y=Proportion, x=reorder(ind, -Proportion))) + 
 	  geom_bar(position="stack", stat="identity") +
@@ -288,7 +324,25 @@ ggarrange(q2,q3,q4,q5,q6,q7,q8, nrow=7)
 
 python3 /usr/local/src/pcangsd/pcangsd/pcangsd.py -b new_subsampled.beagle.gz -e 2 -t 32 -o output.pcangsd &
 
-### This isn't working, can't get pcangsd to install properly...
+### This isn't working on myo, can't get pcangsd to install properly...
+
+```
+
+
+## However, I am able to run PCAngsd on Thorny Flat at WVU
+
+```bash
+
+#!/bin/bash
+#SBATCH --partition=cfb0001
+#SBATCH --job-nam=pcangsd_job
+#SBATCH --nodes=1
+#SBATCH --ntasks-per-node=20
+#SBATCH --mem=40G
+
+# Run pcangsd
+
+pcangsd -b new_subsampled.beagle.gz -e 2 -t 20 -o output.pcangsd --tree --tree_samples samples.txt --selection --sites_save --pcadapt --admix --inbreedSamples --admix_alpha 50 --minMaf 0.05
 
 ```
 
