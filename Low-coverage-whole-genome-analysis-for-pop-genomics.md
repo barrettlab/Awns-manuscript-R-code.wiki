@@ -3,7 +3,7 @@
 
 ```bash
 
-fastqc *.fastq > ../fastqc_out
+fastqc reads/*.fastq -t 20 -o fastqc_out
 
 cd ../
 
