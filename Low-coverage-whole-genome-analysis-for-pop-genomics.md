@@ -23,7 +23,7 @@ mkdir ../fastp_polyg
 for f1 in *_trimmed_R1.fastq
 	do
         f2=${f1%%_trimmed_R1.fastq}"_trimmed_R2.fastq"
-        fastp -i $f1 -I $f2 -w 16 --trim_poly_g --trim_poly_x -l 25 --cut_right -o "../fastp_polyg/fastp-$f1" -O "../fastp_polyg/fastp-$f2"
+        fastp -i $f1 -I $f2 -w 16 --trim_poly_g --trim_poly_x -l 75 --cut_right -o "../fastp_polyg/fastp-$f1" -O "../fastp_polyg/fastp-$f2"
 	done
 
 -i, -I input fastq
